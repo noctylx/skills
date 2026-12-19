@@ -14,20 +14,20 @@ from typing import Any
 
 
 COLORS = {
-    "entry": ("#ede9fe", "#7c3aed"),
-    "logic": ("#dbeafe", "#2563eb"),
-    "data": ("#e0f2fe", "#0284c7"),
-    "persistence": ("#dcfce7", "#16a34a"),
-    "external": ("#ffedd5", "#ea580c"),
-    "test": ("#f3e8ff", "#9333ea"),
-    "unknown": ("#fee2e2", "#dc2626"),
+    "entry": ("#eef2ff", "#4f46e5"),
+    "logic": ("#eff6ff", "#2563eb"),
+    "data": ("#ecfeff", "#0891b2"),
+    "persistence": ("#f0fdf4", "#16a34a"),
+    "external": ("#fff7ed", "#c2410c"),
+    "test": ("#faf5ff", "#7e22ce"),
+    "unknown": ("#fffbeb", "#b45309"),
 }
 STATUS_COLORS = {
-    "changed": ("#fae8ff", "#a21caf"),
+    "changed": ("#f5f3ff", "#7c3aed"),
     "primary": ("#eff6ff", "#2563eb"),
     "supporting": ("#f8fafc", "#64748b"),
     "external": ("#fff7ed", "#ea580c"),
-    "unknown": ("#fef2f2", "#dc2626"),
+    "unknown": ("#fffbeb", "#b45309"),
 }
 
 
@@ -112,14 +112,15 @@ def graph_svg(document: dict[str, Any]) -> str:
     nodes = document.get("nodes", [])
     edges = document.get("edges", [])
     positions = calculate_positions(nodes, edges)
-    width = max((x for x, _ in positions.values()), default=500) + 260
-    height = max((y for _, y in positions.values()), default=130) + 130
-    node_width = 210
-    node_height = 92
+    node_width = 236
+    node_height = 118
+    width = max((x for x, _ in positions.values()), default=500) + node_width + 180
+    height = max((y for _, y in positions.values()), default=130) + node_height + 110
 
     lines: list[str] = [
-        f'<svg class="graph" style="width:{width}px; min-width:{width}px; max-width:none" viewBox="0 0 {width} {height}" role="img" aria-label="Code flow graph">',
-        '<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/></marker></defs>',
+        f'<svg class="graph" viewBox="0 0 {width} {height}" data-graph-width="{width}" data-graph-height="{height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Code flow graph">',
+        '<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z"/></marker></defs>',
+        '<g class="graph-content">',
     ]
 
     for edge in edges:
@@ -147,19 +148,23 @@ def graph_svg(document: dict[str, Any]) -> str:
         status = str(node.get("status", "supporting"))
         fill, stroke = STATUS_COLORS.get(status, COLORS.get(kind, COLORS["logic"]))
         label = html.escape(str(node.get("label", node_id)))
-        detail = html.escape(str(node.get("detail", "")))
+        node_label = html.escape(str(node.get("label", node_id)))
+        node_detail = html.escape(str(node.get("detail", "No responsibility recorded.")))
         lines.append(
-            f'<g class="node" data-node-id="{html.escape(node_id)}" tabindex="0" role="button" '
-            f'aria-label="{label}"><rect x="{x}" y="{y}" width="{node_width}" height="{node_height}" '
-            f'rx="18" fill="{fill}" stroke="{stroke}" stroke-width="2"/>'
+            f'<g class="node" data-node-id="{html.escape(node_id)}">'
+            f'<foreignObject x="{x}" y="{y}" width="{node_width}" height="{node_height}">'
+            f'<button xmlns="http://www.w3.org/1999/xhtml" type="button" class="node-card" '
+            f'data-node-id="{html.escape(node_id)}" aria-label="{label}" '
+            f'style="--node-fill:{fill};--node-stroke:{stroke}">'
         )
-        lines.append(f'<text class="node-label" x="{x + 18}" y="{y + 30}">{label}</text>')
-        if detail:
-            short_detail = detail if len(detail) <= 55 else detail[:52] + "…"
-            lines.append(f'<text class="node-detail" x="{x + 18}" y="{y + 55}">{short_detail}</text>')
-        lines.append(f'<text class="node-kind" x="{x + 18}" y="{y + 77}">{html.escape(kind)} · {html.escape(status)}</text></g>')
+        lines.append(
+            f'<span class="node-label">{node_label}</span>'
+            f'<span class="node-detail">{node_detail}</span>'
+            f'<span class="node-kind">{html.escape(kind)} · {html.escape(status)}</span>'
+            '</button></foreignObject></g>'
+        )
 
-    lines.append("</svg>")
+    lines.append("</g></svg>")
     return "".join(lines)
 
 
@@ -206,53 +211,92 @@ def render_html(document: dict[str, Any], source_name: str) -> str:
   --muted: #64748b;
   --line: #e2e8f0;
   --panel: #ffffff;
-  --canvas: #f8fafc;
-  --accent: #7c3aed;
+  --panel-soft: #f8fafc;
+  --canvas: #f4f6fa;
+  --accent: #4f46e5;
+  --accent-soft: #eef2ff;
+  --focus: #818cf8;
+  --shadow: 0 18px 50px rgba(15, 23, 42, .08);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; color: var(--ink); background: linear-gradient(135deg, #f8fafc 0%, #f5f3ff 100%); }}
-main {{ max-width: 1440px; margin: 0 auto; padding: 36px 32px 64px; }}
-header {{ display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; margin-bottom: 22px; }}
-.eyebrow {{ color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }}
-h1 {{ margin: 7px 0 10px; font-size: clamp(28px, 4vw, 48px); letter-spacing: -.04em; }}
-.summary {{ max-width: 760px; margin: 0; color: #475569; font-size: 17px; line-height: 1.6; }}
-.chips {{ display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; max-width: 460px; }}
-.chip {{ border: 1px solid #ddd6fe; border-radius: 999px; padding: 7px 11px; color: #5b21b6; background: rgba(255,255,255,.72); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }}
-.chip b {{ margin-right: 6px; color: #94a3b8; font-weight: 500; }}
-.layout {{ display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }}
-.panel {{ background: rgba(255,255,255,.88); border: 1px solid rgba(226,232,240,.9); border-radius: 24px; box-shadow: 0 20px 55px rgba(51, 65, 85, .08); overflow: hidden; }}
-.panel-head {{ display: flex; justify-content: space-between; align-items: center; padding: 17px 20px; border-bottom: 1px solid var(--line); }}
-.panel-head h2 {{ margin: 0; font-size: 14px; letter-spacing: .03em; }}
-.panel-head span {{ color: var(--muted); font-size: 12px; }}
-.graph-wrap {{ min-height: 540px; overflow: auto; padding: 14px; background: radial-gradient(circle at 18% 12%, #fff, var(--canvas) 65%); }}
-.graph {{ min-width: 740px; width: 100%; height: auto; }}
-.edge {{ fill: none; stroke: #94a3b8; stroke-width: 2; }}
-.edge.unknown {{ stroke: #dc2626; stroke-dasharray: 7 7; }}
-.edge-label {{ fill: #64748b; font-size: 12px; font-weight: 650; text-anchor: middle; }}
-.node {{ cursor: pointer; outline: none; transition: opacity .16s; }}
-.node:hover rect, .node:focus rect, .node.selected rect {{ filter: drop-shadow(0 8px 10px rgba(51,65,85,.16)); stroke-width: 3; }}
-.node-label {{ fill: var(--ink); font-size: 15px; font-weight: 800; }}
-.node-detail {{ fill: #475569; font-size: 11px; }}
-.node-kind {{ fill: #64748b; font-size: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }}
-.side {{ display: grid; gap: 18px; }}
-.side section {{ padding: 20px; }}
-.side h2, .side h3 {{ margin: 0 0 10px; font-size: 14px; }}
+body {{ margin: 0; color: var(--ink); background: var(--canvas); }}
+main {{ max-width: 1480px; margin: 0 auto; padding: 34px 28px 56px; }}
+header {{ display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 420px); gap: 28px; align-items: end; margin-bottom: 24px; }}
+.eyebrow {{ color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }}
+h1 {{ margin: 8px 0 10px; font-size: clamp(28px, 4vw, 46px); letter-spacing: -.045em; line-height: 1.04; }}
+.summary {{ max-width: 790px; margin: 0; color: #475569; font-size: 16px; line-height: 1.55; }}
+.chips {{ display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-content: flex-end; }}
+.chip {{ display: inline-flex; gap: 6px; align-items: baseline; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color: var(--ink); background: var(--panel); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 4px 12px rgba(15,23,42,.03); overflow-wrap: anywhere; }}
+.chip b {{ color: var(--muted); font-weight: 600; }}
+.layout {{ display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 18px; align-items: start; }}
+.panel {{ min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }}
+.graph-toolbar {{ display: flex; justify-content: space-between; gap: 18px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--line); }}
+.toolbar-kicker {{ margin-bottom: 4px; color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }}
+.graph-toolbar h2 {{ margin: 0; font-size: 17px; letter-spacing: -.015em; }}
+.graph-toolbar p {{ margin: 5px 0 0; color: var(--muted); font-size: 12px; }}
+.graph-controls {{ display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }}
+.control-button {{ min-width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--panel); font: 700 13px ui-sans-serif, system-ui, sans-serif; cursor: pointer; }}
+.control-button:hover {{ border-color: var(--focus); background: var(--accent-soft); color: var(--accent); }}
+.control-button:focus-visible {{ outline: 3px solid rgba(129,140,248,.35); outline-offset: 2px; }}
+.control-button.fit {{ padding: 0 10px; font-size: 12px; font-weight: 650; }}
+.zoom-value {{ min-width: 48px; color: var(--muted); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }}
+.graph-stage {{ position: relative; height: 600px; overflow: hidden; touch-action: none; background-color: var(--panel-soft); background-image: radial-gradient(circle, rgba(148,163,184,.23) 1px, transparent 1px); background-size: 22px 22px; }}
+.graph-stage::after {{ position: absolute; inset: 0; pointer-events: none; content: ""; background: linear-gradient(90deg, rgba(248,250,252,.8), transparent 12%, transparent 88%, rgba(248,250,252,.8)); }}
+.graph {{ display: block; width: 100%; height: 100%; }}
+.edge {{ fill: none; stroke: #94a3b8; stroke-width: 2.2; }}
+.edge.unknown {{ stroke: #b45309; stroke-dasharray: 7 7; }}
+.edge-label {{ fill: #64748b; font-size: 12px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: var(--panel-soft); stroke-width: 7px; stroke-linejoin: round; }}
+.node-card {{ display: flex; width: 100%; height: 100%; flex-direction: column; gap: 7px; padding: 15px 16px; border: 2px solid var(--node-stroke); border-radius: 18px; color: var(--ink); background: var(--node-fill); font: inherit; text-align: left; box-shadow: 0 10px 22px rgba(15,23,42,.07); cursor: grab; overflow: hidden; }}
+.node-card:hover {{ transform: translateY(-1px); box-shadow: 0 14px 28px rgba(15,23,42,.12); }}
+.node-card:active {{ cursor: grabbing; }}
+.node-card:focus-visible {{ outline: 3px solid rgba(129,140,248,.5); outline-offset: 3px; }}
+.node.selected .node-card {{ box-shadow: 0 0 0 4px rgba(79,70,229,.14), 0 14px 28px rgba(15,23,42,.12); }}
+.node-label {{ display: block; color: var(--ink); font-size: 15px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }}
+.node-detail {{ display: -webkit-box; overflow: hidden; color: #475569; font-size: 11px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }}
+.node-kind {{ margin-top: auto; color: var(--muted); font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .01em; }}
+.side {{ display: grid; gap: 18px; position: sticky; top: 18px; min-width: 0; }}
+.side section {{ padding: 19px; }}
+.side h2, .side h3 {{ margin: 0 0 10px; font-size: 14px; letter-spacing: -.01em; }}
+.side h3 {{ color: var(--accent); }}
 .side p, .side li {{ color: #475569; font-size: 13px; line-height: 1.55; }}
 .side ul {{ margin: 0; padding-left: 18px; }}
-.details {{ min-height: 190px; }}
-.details h3 {{ color: var(--accent); }}
+.side section + section {{ display: grid; gap: 18px; }}
+.details {{ min-height: 210px; }}
+.details h2 {{ color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }}
+.details h3 {{ margin-top: 4px; font-size: 18px; }}
+.details .chip {{ margin: 2px 0 8px; background: var(--accent-soft); border-color: transparent; color: var(--accent); }}
 .muted {{ color: var(--muted) !important; }}
-code {{ color: #4c1d95; font-size: 11px; word-break: break-word; }}
+code {{ color: #4338ca; font-size: 11px; word-break: break-word; }}
 .evidence {{ padding-left: 16px; }}
-.evidence li {{ margin: 7px 0; }}
-.legend {{ display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 13px 20px 17px; border-top: 1px solid var(--line); }}
-.legend span {{ display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 11px; }}
-.dot {{ width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }}
+.evidence li {{ margin: 8px 0; }}
+.legend {{ display: flex; flex-wrap: wrap; gap: 9px 16px; padding: 12px 18px 15px; border-top: 1px solid var(--line); }}
+.legend span {{ display: inline-flex; gap: 7px; align-items: center; color: var(--muted); font-size: 11px; }}
+.dot {{ width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }}
 @media (max-width: 980px) {{
+  main {{ padding: 26px 18px 42px; }}
   header {{ display: block; }}
-  .chips {{ justify-content: flex-start; margin-top: 17px; }}
+  .chips {{ justify-content: flex-start; margin-top: 18px; }}
   .layout {{ grid-template-columns: 1fr; }}
+  .side {{ position: static; }}
+  .graph-toolbar {{ align-items: flex-start; flex-direction: column; }}
+  .graph-controls {{ width: 100%; justify-content: flex-end; }}
+  .graph-stage {{ height: 520px; }}
+}}
+@media (prefers-color-scheme: dark) {{
+  :root {{
+    --ink: #e5e7eb;
+    --muted: #94a3b8;
+    --line: #273449;
+    --panel: #111827;
+    --panel-soft: #0f172a;
+    --canvas: #0b1220;
+    --accent-soft: #1e1b4b;
+    --shadow: 0 18px 50px rgba(0,0,0,.2);
+  }}
+  .summary, .side p, .side li, .node-detail {{ color: #cbd5e1; }}
+  .edge-label {{ stroke: var(--panel-soft); }}
+  .graph-stage::after {{ background: linear-gradient(90deg, rgba(15,23,42,.8), transparent 12%, transparent 88%, rgba(15,23,42,.8)); }}
 }}
 </style>
 </head>
@@ -268,14 +312,27 @@ code {{ color: #4c1d95; font-size: 11px; word-break: break-word; }}
   </header>
   <div class="layout">
     <section class="panel">
-      <div class="panel-head"><h2>Main path</h2><span>{len(nodes)} nodes · {graph_note}click a node for evidence</span></div>
-      <div class="graph-wrap">{graph_svg(document)}</div>
+      <div class="graph-toolbar">
+        <div>
+          <div class="toolbar-kicker">Primary path</div>
+          <h2>Main path</h2>
+          <p>{len(nodes)} nodes · {graph_note}drag to pan, wheel to zoom</p>
+        </div>
+        <div class="graph-controls" role="group" aria-label="Graph controls">
+          <button class="control-button fit" type="button" data-graph-action="fit">Fit view</button>
+          <button class="control-button" type="button" data-graph-action="zoom-out" aria-label="Zoom out">−</button>
+          <span class="zoom-value" aria-live="polite">100%</span>
+          <button class="control-button" type="button" data-graph-action="zoom-in" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+      <div class="graph-stage">{graph_svg(document)}</div>
       <div class="legend">
-        <span><i class="dot" style="--dot:#7c3aed"></i>entry</span>
-        <span><i class="dot" style="--dot:#2563eb"></i>primary</span>
+        <span><i class="dot" style="--dot:#4f46e5"></i>entry</span>
+        <span><i class="dot" style="--dot:#2563eb"></i>primary path</span>
         <span><i class="dot" style="--dot:#16a34a"></i>persistence</span>
-        <span><i class="dot" style="--dot:#ea580c"></i>external</span>
-        <span><i class="dot" style="--dot:#a21caf"></i>changed</span>
+        <span><i class="dot" style="--dot:#c2410c"></i>external</span>
+        <span><i class="dot" style="--dot:#7c3aed"></i>changed</span>
+        <span><i class="dot" style="--dot:#b45309"></i>unknown</span>
       </div>
     </section>
     <aside class="side">
@@ -295,29 +352,129 @@ code {{ color: #4c1d95; font-size: 11px; word-break: break-word; }}
 const showMeDocument = {details_json(document)};
 const nodes = new Map(showMeDocument.nodes.map(node => [String(node.id), node]));
 const details = document.querySelector("#details");
+const stage = document.querySelector(".graph-stage");
+const svg = document.querySelector(".graph");
+const zoomValue = document.querySelector(".zoom-value");
+const baseWidth = Number(svg.dataset.graphWidth);
+const baseHeight = Number(svg.dataset.graphHeight);
+let view = {{x: 0, y: 0, w: baseWidth, h: baseHeight}};
+let pointer = null;
+
+function clampView(next) {{
+  const minimumWidth = baseWidth * 0.28;
+  const minimumHeight = baseHeight * 0.28;
+  const width = Math.min(baseWidth, Math.max(minimumWidth, next.w));
+  const height = Math.min(baseHeight, Math.max(minimumHeight, next.h));
+  return {{
+    x: Math.min(Math.max(0, next.x), baseWidth - width),
+    y: Math.min(Math.max(0, next.y), baseHeight - height),
+    w: width,
+    h: height
+  }};
+}}
+
+function updateView() {{
+  view = clampView(view);
+  svg.setAttribute("viewBox", `${{view.x}} ${{view.y}} ${{view.w}} ${{view.h}}`);
+  zoomValue.textContent = `${{Math.round((baseWidth / view.w) * 100)}}%`;
+}}
+
+function fitView() {{
+  view = {{x: 0, y: 0, w: baseWidth, h: baseHeight}};
+  updateView();
+}}
+
+function zoomAt(factor, clientX, clientY) {{
+  const rect = svg.getBoundingClientRect();
+  const localX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+  const localY = Math.max(0, Math.min(rect.height, clientY - rect.top));
+  const anchorX = view.x + (localX / rect.width) * view.w;
+  const anchorY = view.y + (localY / rect.height) * view.h;
+  const width = view.w / factor;
+  const height = view.h / factor;
+  view = {{
+    x: anchorX - ((anchorX - view.x) / view.w) * width,
+    y: anchorY - ((anchorY - view.y) / view.h) * height,
+    w: width,
+    h: height
+  }};
+  updateView();
+}}
+
+function escapeHtml(value) {{
+  return String(value ?? "").replace(/[&<>"']/g, character => ({{
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  }}[character]));
+}}
+
 function renderDetails(node) {{
   const evidence = (node.evidence || []).map(item => {{
-    const location = item.line ? `${{item.path}}:${{item.line}}` : item.path;
-    const symbol = item.symbol ? ` · ${{item.symbol}}` : "";
-    const note = item.note ? ` — ${{item.note}}` : "";
+    const location = item.line ? `${{escapeHtml(item.path)}}:${{escapeHtml(item.line)}}` : escapeHtml(item.path);
+    const symbol = item.symbol ? ` · ${{escapeHtml(item.symbol)}}` : "";
+    const note = item.note ? ` — ${{escapeHtml(item.note)}}` : "";
     return `<li><code>${{location}}${{symbol}}</code>${{note}}</li>`;
   }}).join("");
-  details.innerHTML = `<h2>Selected node</h2><h3>${{node.label || node.id}}</h3>
-    <p>${{node.detail || "No responsibility recorded."}}</p>
-    <p><span class="chip">${{node.kind || "logic"}} · ${{node.status || "supporting"}}</span></p>
+  details.innerHTML = `<h2>Selected node</h2><h3>${{escapeHtml(node.label || node.id)}}</h3>
+    <p>${{escapeHtml(node.detail || "No responsibility recorded.")}}</p>
+    <p><span class="chip">${{escapeHtml(node.kind || "logic")}} · ${{escapeHtml(node.status || "supporting")}}</span></p>
     ${{evidence ? `<ul class="evidence">${{evidence}}</ul>` : '<p class="muted">No code location recorded.</p>'}}`;
 }}
-document.querySelectorAll(".node").forEach(element => {{
+document.querySelectorAll(".node-card").forEach(element => {{
   const select = () => {{
     document.querySelectorAll(".node").forEach(item => item.classList.remove("selected"));
-    element.classList.add("selected");
+    element.closest(".node").classList.add("selected");
     renderDetails(nodes.get(element.dataset.nodeId) || {{}});
   }};
   element.addEventListener("click", select);
-  element.addEventListener("keydown", event => {{
-    if (event.key === "Enter" || event.key === " ") {{ event.preventDefault(); select(); }}
+}});
+
+document.querySelectorAll("[data-graph-action]").forEach(button => {{
+  button.addEventListener("click", () => {{
+    const action = button.dataset.graphAction;
+    if (action === "fit") fitView();
+    if (action === "zoom-in") zoomAt(1.25, stage.clientWidth / 2, stage.clientHeight / 2);
+    if (action === "zoom-out") zoomAt(0.8, stage.clientWidth / 2, stage.clientHeight / 2);
   }});
 }});
+
+stage.addEventListener("wheel", event => {{
+  event.preventDefault();
+  zoomAt(event.deltaY < 0 ? 1.12 : 0.89, event.clientX, event.clientY);
+}}, {{passive: false}});
+
+stage.addEventListener("pointerdown", event => {{
+  if (event.target.closest(".node-card") || event.target.closest(".graph-controls")) return;
+  pointer = {{x: event.clientX, y: event.clientY, view: {{...view}}}};
+  stage.setPointerCapture(event.pointerId);
+}});
+
+stage.addEventListener("pointermove", event => {{
+  if (!pointer) return;
+  const rect = svg.getBoundingClientRect();
+  const dx = (event.clientX - pointer.x) / rect.width * pointer.view.w;
+  const dy = (event.clientY - pointer.y) / rect.height * pointer.view.h;
+  view = {{
+    x: pointer.view.x - dx,
+    y: pointer.view.y - dy,
+    w: pointer.view.w,
+    h: pointer.view.h
+  }};
+  updateView();
+}});
+
+function releasePointer(event) {{
+  if (!pointer) return;
+  pointer = null;
+  if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+}}
+
+stage.addEventListener("pointerup", releasePointer);
+stage.addEventListener("pointercancel", releasePointer);
+updateView();
 </script>
 </body>
 </html>
