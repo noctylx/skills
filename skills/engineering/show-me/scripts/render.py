@@ -31,6 +31,80 @@ STATUS_COLORS = {
 }
 NODE_WIDTH = 236
 NODE_HEIGHT = 118
+TRANSLATIONS = {
+    "en": {
+        "show_me": "Show Me",
+        "primary_path": "Primary path",
+        "main_path": "Main path",
+        "nodes": "{count} nodes",
+        "navigation_hint": "drag to pan, wheel to zoom",
+        "scroll_hint": "scroll to explore",
+        "focus_path": "Focus path",
+        "fit_all": "Fit all",
+        "zoom_out": "Zoom out",
+        "zoom_in": "Zoom in",
+        "selected_node": "Selected node",
+        "select_node": "Select a node to inspect its responsibility and code evidence.",
+        "no_responsibility": "No responsibility recorded.",
+        "no_code_location": "No code location recorded.",
+        "open_questions": "Open questions",
+        "next_steps": "Next inspection points",
+        "view": "view",
+        "path": "path",
+        "commit": "commit",
+        "generated": "generated",
+        "view_flow": "flow",
+        "view_module": "module",
+        "view_change": "change",
+        "view_impact": "impact",
+        "entry": "entry",
+        "logic": "logic",
+        "data": "data",
+        "persistence": "persistence",
+        "external": "external",
+        "test": "test",
+        "unknown": "unknown",
+        "primary": "primary path",
+        "supporting": "supporting",
+        "changed": "changed",
+    },
+    "zh-CN": {
+        "show_me": "Show Me",
+        "primary_path": "主路径",
+        "main_path": "主流程",
+        "nodes": "{count} 个节点",
+        "navigation_hint": "拖拽平移，滚轮缩放",
+        "scroll_hint": "滚动查看",
+        "focus_path": "聚焦主路径",
+        "fit_all": "查看全图",
+        "zoom_out": "缩小",
+        "zoom_in": "放大",
+        "selected_node": "选中的节点",
+        "select_node": "选择节点后查看职责和代码证据。",
+        "no_responsibility": "暂无职责说明。",
+        "no_code_location": "暂无代码位置。",
+        "open_questions": "待确认问题",
+        "next_steps": "下一步检查",
+        "view": "视图",
+        "path": "范围",
+        "commit": "提交",
+        "generated": "生成时间",
+        "view_flow": "流程",
+        "view_module": "模块",
+        "view_change": "改动",
+        "view_impact": "影响",
+        "entry": "入口",
+        "logic": "逻辑",
+        "data": "数据",
+        "persistence": "持久化",
+        "external": "外部系统",
+        "test": "测试",
+        "unknown": "未确认",
+        "primary": "主路径",
+        "supporting": "辅助关系",
+        "changed": "已改动",
+    },
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -64,6 +138,22 @@ def load_document(path: Path) -> dict[str, Any]:
 def slugify(value: str) -> str:
     value = re.sub(r"[^a-zA-Z0-9]+", "-", value).strip("-").lower()
     return value or "show-me"
+
+
+def normalize_locale(value: Any) -> str:
+    locale = str(value or "en").replace("_", "-")
+    if locale.lower().startswith("zh"):
+        return "zh-CN"
+    return "en"
+
+
+def localized_labels(document: dict[str, Any]) -> tuple[str, dict[str, str]]:
+    locale = normalize_locale(document.get("locale") or document.get("language"))
+    return locale, TRANSLATIONS[locale]
+
+
+def localized_value(labels: dict[str, str], value: str) -> str:
+    return labels.get(value, value)
 
 
 def calculate_positions(
@@ -117,7 +207,7 @@ def calculate_positions(
     return positions
 
 
-def graph_svg(document: dict[str, Any], orientation: str) -> str:
+def graph_svg(document: dict[str, Any], orientation: str, labels: dict[str, str]) -> str:
     nodes = document.get("nodes", [])
     edges = document.get("edges", [])
     positions = calculate_positions(nodes, edges, orientation)
@@ -196,6 +286,8 @@ def graph_svg(document: dict[str, Any], orientation: str) -> str:
         label = html.escape(str(node.get("label", node_id)))
         node_label = html.escape(str(node.get("label", node_id)))
         node_detail = html.escape(str(node.get("detail", "No responsibility recorded.")))
+        node_kind = html.escape(localized_value(labels, kind))
+        node_status = html.escape(localized_value(labels, status))
         lines.append(
             f'<g class="node" data-node-id="{html.escape(node_id)}">'
             f'<foreignObject x="{x}" y="{y}" width="{node_width}" height="{node_height}">'
@@ -206,7 +298,7 @@ def graph_svg(document: dict[str, Any], orientation: str) -> str:
         lines.append(
             f'<span class="node-label">{node_label}</span>'
             f'<span class="node-detail">{node_detail}</span>'
-            f'<span class="node-kind">{html.escape(kind)} · {html.escape(status)}</span>'
+            f'<span class="node-kind">{node_kind} · {node_status}</span>'
             '</button></foreignObject></g>'
         )
 
@@ -222,11 +314,13 @@ def render_html(document: dict[str, Any], source_name: str) -> str:
     nodes = document.get("nodes", [])
     sections = document.get("sections", [])
     scope = document.get("scope", {})
+    locale, labels = localized_labels(document)
+    view = str(document.get("view", "overview"))
     scope_items = [
-        ("view", document.get("view", "overview")),
-        ("path", scope.get("path")),
-        ("commit", scope.get("commit")),
-        ("generated", scope.get("generated_at")),
+        (labels["view"], localized_value(labels, f"view_{view}")),
+        (labels["path"], scope.get("path")),
+        (labels["commit"], scope.get("commit")),
+        (labels["generated"], scope.get("generated_at")),
     ]
     chips = "".join(
         f'<span class="chip"><b>{html.escape(key)}</b>{html.escape(str(value))}</span>'
@@ -242,10 +336,13 @@ def render_html(document: dict[str, Any], source_name: str) -> str:
     next_steps = document.get("next_steps", [])
     question_markup = "".join(f"<li>{html.escape(str(item))}</li>" for item in open_questions)
     next_markup = "".join(f"<li>{html.escape(str(item))}</li>" for item in next_steps)
-    graph_note = "scroll to explore · " if len(nodes) > 8 else ""
+    graph_note = f"{labels['scroll_hint']} · " if len(nodes) > 8 else ""
+    node_count = labels["nodes"].format(count=len(nodes))
+    graph_hint = f"{node_count} · {graph_note}{labels['navigation_hint']}"
+    labels_json = json.dumps(labels, ensure_ascii=False, separators=(",", ":"))
 
     return f"""<!doctype html>
-<html lang="en">
+<html lang="{html.escape(locale)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -356,7 +453,7 @@ code {{ color: #4338ca; font-size: 11px; word-break: break-word; }}
 <main>
   <header>
     <div>
-      <div class="eyebrow">Show Me · {html.escape(source_name)}</div>
+      <div class="eyebrow">{html.escape(labels["show_me"])} · {html.escape(source_name)}</div>
       <h1>{html.escape(str(document["title"]))}</h1>
       <p class="summary">{html.escape(str(document.get("summary", "No summary recorded.")))}</p>
     </div>
@@ -366,46 +463,47 @@ code {{ color: #4338ca; font-size: 11px; word-break: break-word; }}
     <section class="panel">
       <div class="graph-toolbar">
         <div>
-          <div class="toolbar-kicker">Primary path</div>
-          <h2>Main path</h2>
-          <p>{len(nodes)} nodes · {graph_note}drag to pan, wheel to zoom</p>
+          <div class="toolbar-kicker">{html.escape(labels["primary_path"])}</div>
+          <h2>{html.escape(labels["main_path"])}</h2>
+          <p>{html.escape(graph_hint)}</p>
         </div>
         <div class="graph-controls" role="group" aria-label="Graph controls">
-          <button class="control-button fit" type="button" data-graph-action="focus">Focus path</button>
-          <button class="control-button fit" type="button" data-graph-action="fit">Fit all</button>
-          <button class="control-button" type="button" data-graph-action="zoom-out" aria-label="Zoom out">−</button>
+          <button class="control-button fit" type="button" data-graph-action="focus">{html.escape(labels["focus_path"])}</button>
+          <button class="control-button fit" type="button" data-graph-action="fit">{html.escape(labels["fit_all"])}</button>
+          <button class="control-button" type="button" data-graph-action="zoom-out" aria-label="{html.escape(labels["zoom_out"])}">−</button>
           <span class="zoom-value" aria-live="polite">100%</span>
-          <button class="control-button" type="button" data-graph-action="zoom-in" aria-label="Zoom in">+</button>
+          <button class="control-button" type="button" data-graph-action="zoom-in" aria-label="{html.escape(labels["zoom_in"])}">+</button>
         </div>
       </div>
       <div class="graph-stage">
-        <div class="graph-layout graph-layout-horizontal">{graph_svg(document, "horizontal")}</div>
-        <div class="graph-layout graph-layout-vertical">{graph_svg(document, "vertical")}</div>
+        <div class="graph-layout graph-layout-horizontal">{graph_svg(document, "horizontal", labels)}</div>
+        <div class="graph-layout graph-layout-vertical">{graph_svg(document, "vertical", labels)}</div>
       </div>
       <div class="legend">
-        <span><i class="dot" style="--dot:#4f46e5"></i>entry</span>
-        <span><i class="dot" style="--dot:#2563eb"></i>primary path</span>
-        <span><i class="dot" style="--dot:#16a34a"></i>persistence</span>
-        <span><i class="dot" style="--dot:#c2410c"></i>external</span>
-        <span><i class="dot" style="--dot:#7c3aed"></i>changed</span>
-        <span><i class="dot" style="--dot:#b45309"></i>unknown</span>
+        <span><i class="dot" style="--dot:#4f46e5"></i>{html.escape(labels["entry"])}</span>
+        <span><i class="dot" style="--dot:#2563eb"></i>{html.escape(labels["primary"])}</span>
+        <span><i class="dot" style="--dot:#16a34a"></i>{html.escape(labels["persistence"])}</span>
+        <span><i class="dot" style="--dot:#c2410c"></i>{html.escape(labels["external"])}</span>
+        <span><i class="dot" style="--dot:#7c3aed"></i>{html.escape(labels["changed"])}</span>
+        <span><i class="dot" style="--dot:#b45309"></i>{html.escape(labels["unknown"])}</span>
       </div>
     </section>
     <aside class="side">
       <section class="panel details" id="details">
-        <h2>Selected node</h2>
-        <p class="muted">Select a node to inspect its responsibility and code evidence.</p>
+        <h2>{html.escape(labels["selected_node"])}</h2>
+        <p class="muted">{html.escape(labels["select_node"])}</p>
       </section>
       <section class="panel">
         {section_markup}
-        {f"<h3>Open questions</h3><ul>{question_markup}</ul>" if question_markup else ""}
-        {f"<h3>Next inspection points</h3><ul>{next_markup}</ul>" if next_markup else ""}
+        {f"<h3>{html.escape(labels['open_questions'])}</h3><ul>{question_markup}</ul>" if question_markup else ""}
+        {f"<h3>{html.escape(labels['next_steps'])}</h3><ul>{next_markup}</ul>" if next_markup else ""}
       </section>
     </aside>
   </div>
 </main>
 <script>
 const showMeDocument = {details_json(document)};
+const uiLabels = {labels_json};
 const nodes = new Map(showMeDocument.nodes.map(node => [String(node.id), node]));
 const details = document.querySelector("#details");
 const stage = document.querySelector(".graph-stage");
@@ -502,10 +600,12 @@ function renderDetails(node) {{
     const note = item.note ? ` — ${{escapeHtml(item.note)}}` : "";
     return `<li><code>${{location}}${{symbol}}</code>${{note}}</li>`;
   }}).join("");
-  details.innerHTML = `<h2>Selected node</h2><h3>${{escapeHtml(node.label || node.id)}}</h3>
-    <p>${{escapeHtml(node.detail || "No responsibility recorded.")}}</p>
-    <p><span class="chip">${{escapeHtml(node.kind || "logic")}} · ${{escapeHtml(node.status || "supporting")}}</span></p>
-    ${{evidence ? `<ul class="evidence">${{evidence}}</ul>` : '<p class="muted">No code location recorded.</p>'}}`;
+  const kind = uiLabels[node.kind] || node.kind || "logic";
+  const status = uiLabels[node.status] || node.status || "supporting";
+  details.innerHTML = `<h2>${{escapeHtml(uiLabels.selected_node)}}</h2><h3>${{escapeHtml(node.label || node.id)}}</h3>
+    <p>${{escapeHtml(node.detail || uiLabels.no_responsibility)}}</p>
+    <p><span class="chip">${{escapeHtml(kind)}} · ${{escapeHtml(status)}}</span></p>
+    ${{evidence ? `<ul class="evidence">${{evidence}}</ul>` : `<p class="muted">${{escapeHtml(uiLabels.no_code_location)}}</p>`}}`;
 }}
 document.querySelectorAll(".node-card").forEach(element => {{
   const select = () => {{

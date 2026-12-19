@@ -7,6 +7,7 @@ The Show Me DSL is a small JSON document that separates code understanding from 
 ```json
 {
   "version": "0.1",
+  "locale": "zh-CN",
   "view": "flow",
   "title": "Save state flow",
   "summary": "The renderer sends a state update to the server, which validates and persists it.",
@@ -23,6 +24,8 @@ The Show Me DSL is a small JSON document that separates code understanding from 
   "next_steps": []
 }
 ```
+
+`locale` controls the renderer's interface language. Use `zh-CN` for Chinese and `en` or `en-US` for English. The renderer keeps source labels, evidence paths, section titles, and user-authored notes as provided.
 
 ## Nodes
 
