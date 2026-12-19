@@ -118,7 +118,7 @@ def graph_svg(document: dict[str, Any]) -> str:
     node_height = 92
 
     lines: list[str] = [
-        f'<svg class="graph" viewBox="0 0 {width} {height}" role="img" aria-label="Code flow graph">',
+        f'<svg class="graph" style="width:{width}px; min-width:{width}px; max-width:none" viewBox="0 0 {width} {height}" role="img" aria-label="Code flow graph">',
         '<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/></marker></defs>',
     ]
 
@@ -191,6 +191,7 @@ def render_html(document: dict[str, Any], source_name: str) -> str:
     next_steps = document.get("next_steps", [])
     question_markup = "".join(f"<li>{html.escape(str(item))}</li>" for item in open_questions)
     next_markup = "".join(f"<li>{html.escape(str(item))}</li>" for item in next_steps)
+    graph_note = "scroll to explore · " if len(nodes) > 8 else ""
 
     return f"""<!doctype html>
 <html lang="en">
@@ -267,7 +268,7 @@ code {{ color: #4c1d95; font-size: 11px; word-break: break-word; }}
   </header>
   <div class="layout">
     <section class="panel">
-      <div class="panel-head"><h2>Main path</h2><span>{len(nodes)} nodes · click a node for evidence</span></div>
+      <div class="panel-head"><h2>Main path</h2><span>{len(nodes)} nodes · {graph_note}click a node for evidence</span></div>
       <div class="graph-wrap">{graph_svg(document)}</div>
       <div class="legend">
         <span><i class="dot" style="--dot:#7c3aed"></i>entry</span>
