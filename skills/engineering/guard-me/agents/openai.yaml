@@ -1,0 +1,7 @@
+interface:
+  display_name: "Guard Me"
+  short_description: "Build personal authentication and access-control systems"
+  default_prompt: "Use $guard-me to build a complete authentication and access-control system for my personal services."
+
+policy:
+  allow_implicit_invocation: true
