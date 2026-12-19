@@ -29,6 +29,8 @@ STATUS_COLORS = {
     "external": ("#fff7ed", "#ea580c"),
     "unknown": ("#fffbeb", "#b45309"),
 }
+NODE_WIDTH = 236
+NODE_HEIGHT = 118
 
 
 def parse_args() -> argparse.Namespace:
@@ -64,7 +66,11 @@ def slugify(value: str) -> str:
     return value or "show-me"
 
 
-def calculate_positions(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> dict[str, tuple[float, float]]:
+def calculate_positions(
+    nodes: list[dict[str, Any]],
+    edges: list[dict[str, Any]],
+    orientation: str = "horizontal",
+) -> dict[str, tuple[float, float]]:
     if not nodes:
         return {}
 
@@ -104,21 +110,49 @@ def calculate_positions(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]
     positions: dict[str, tuple[float, float]] = {}
     for rank, group in grouped.items():
         for index, node_id in enumerate(group):
-            positions[node_id] = (180 + rank * 260, 120 + index * 150)
+            if orientation == "vertical":
+                positions[node_id] = (130 + index * (NODE_WIDTH + 45), 100 + rank * 190)
+            else:
+                positions[node_id] = (180 + rank * 260, 120 + index * 150)
     return positions
 
 
-def graph_svg(document: dict[str, Any]) -> str:
+def graph_svg(document: dict[str, Any], orientation: str) -> str:
     nodes = document.get("nodes", [])
     edges = document.get("edges", [])
-    positions = calculate_positions(nodes, edges)
-    node_width = 236
-    node_height = 118
+    positions = calculate_positions(nodes, edges, orientation)
+    node_width = NODE_WIDTH
+    node_height = NODE_HEIGHT
     width = max((x for x, _ in positions.values()), default=500) + node_width + 180
     height = max((y for _, y in positions.values()), default=130) + node_height + 110
+    focus_nodes = [
+        node
+        for index, node in enumerate(nodes)
+        if (
+            str(node.get("status", "")) in {"primary", "changed"}
+            or str(node.get("kind", "")) == "entry"
+        )
+        and str(node.get("id", f"node-{index}")) in positions
+    ]
+    focus_positions = [
+        positions[str(node.get("id", f"node-{index}"))]
+        for index, node in enumerate(focus_nodes)
+        if str(node.get("id", f"node-{index}")) in positions
+    ]
+    if focus_positions:
+        focus_left = max(0, min(x for x, _ in focus_positions) - 36)
+        focus_top = max(0, min(y for _, y in focus_positions) - 70)
+        focus_right = min(width, max(x for x, _ in focus_positions) + node_width + 36)
+        focus_bottom = min(height, max(y for _, y in focus_positions) + node_height + 70)
+    else:
+        focus_left, focus_top, focus_right, focus_bottom = 0, 0, width, height
+    focus_width = max(1, focus_right - focus_left)
+    focus_height = max(1, focus_bottom - focus_top)
 
+    graph_class = "graph graph-vertical" if orientation == "vertical" else "graph graph-horizontal"
+    graph_style = ' style="width:100%;height:auto;max-width:none"' if orientation == "vertical" else ""
     lines: list[str] = [
-        f'<svg class="graph" viewBox="0 0 {width} {height}" data-graph-width="{width}" data-graph-height="{height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Code flow graph">',
+        f'<svg class="{graph_class}"{graph_style} viewBox="0 0 {width} {height}" data-graph-width="{width}" data-graph-height="{height}" data-focus-x="{focus_left}" data-focus-y="{focus_top}" data-focus-width="{focus_width}" data-focus-height="{focus_height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Code flow graph">',
         '<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z"/></marker></defs>',
         '<g class="graph-content">',
     ]
@@ -130,14 +164,26 @@ def graph_svg(document: dict[str, Any]) -> str:
             continue
         x1, y1 = positions[source]
         x2, y2 = positions[target]
-        start_x = x1 + node_width
-        end_x = x2
-        curve = max(40, abs(end_x - start_x) * 0.35)
-        path = f"M {start_x} {y1 + node_height / 2} C {start_x + curve} {y1 + node_height / 2}, {end_x - curve} {y2 + node_height / 2}, {end_x} {y2 + node_height / 2}"
+        if orientation == "vertical":
+            start_x = x1 + node_width / 2
+            start_y = y1 + node_height
+            end_x = x2 + node_width / 2
+            end_y = y2
+            curve = max(40, abs(end_y - start_y) * 0.35)
+            path = f"M {start_x} {start_y} C {start_x} {start_y + curve}, {end_x} {end_y - curve}, {end_x} {end_y}"
+            label_x = (start_x + end_x) / 2 + 12
+            label_y = (start_y + end_y) / 2
+        else:
+            start_x = x1 + node_width
+            start_y = y1 + node_height / 2
+            end_x = x2
+            end_y = y2 + node_height / 2
+            curve = max(40, abs(end_x - start_x) * 0.35)
+            path = f"M {start_x} {start_y} C {start_x + curve} {start_y}, {end_x - curve} {end_y}, {end_x} {end_y}"
+            label_x = (start_x + end_x) / 2
+            label_y = (start_y + end_y) / 2 - 8
         edge_class = "edge unknown" if edge.get("status") == "unknown" else "edge"
         label = html.escape(str(edge.get("label", "relates to")))
-        label_x = (start_x + end_x) / 2
-        label_y = (y1 + y2 + node_height) / 2 - 8
         lines.append(f'<path class="{edge_class}" d="{path}" marker-end="url(#arrow)"/>')
         lines.append(f'<text class="edge-label" x="{label_x}" y="{label_y}">{label}</text>')
 
@@ -243,6 +289,9 @@ h1 {{ margin: 8px 0 10px; font-size: clamp(28px, 4vw, 46px); letter-spacing: -.0
 .zoom-value {{ min-width: 48px; color: var(--muted); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }}
 .graph-stage {{ position: relative; height: 600px; overflow: hidden; touch-action: none; background-color: var(--panel-soft); background-image: radial-gradient(circle, rgba(148,163,184,.23) 1px, transparent 1px); background-size: 22px 22px; }}
 .graph-stage::after {{ position: absolute; inset: 0; pointer-events: none; content: ""; background: linear-gradient(90deg, rgba(248,250,252,.8), transparent 12%, transparent 88%, rgba(248,250,252,.8)); }}
+.graph-layout {{ width: 100%; height: 100%; }}
+.graph-layout-vertical {{ display: none; }}
+.graph-layout-vertical .graph {{ display: block; }}
 .graph {{ display: block; width: 100%; height: 100%; }}
 .edge {{ fill: none; stroke: #94a3b8; stroke-width: 2.2; }}
 .edge.unknown {{ stroke: #b45309; stroke-dasharray: 7 7; }}
@@ -273,7 +322,7 @@ code {{ color: #4338ca; font-size: 11px; word-break: break-word; }}
 .legend {{ display: flex; flex-wrap: wrap; gap: 9px 16px; padding: 12px 18px 15px; border-top: 1px solid var(--line); }}
 .legend span {{ display: inline-flex; gap: 7px; align-items: center; color: var(--muted); font-size: 11px; }}
 .dot {{ width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }}
-@media (max-width: 980px) {{
+@media (max-width: 1120px) {{
   main {{ padding: 26px 18px 42px; }}
   header {{ display: block; }}
   .chips {{ justify-content: flex-start; margin-top: 18px; }}
@@ -281,7 +330,10 @@ code {{ color: #4338ca; font-size: 11px; word-break: break-word; }}
   .side {{ position: static; }}
   .graph-toolbar {{ align-items: flex-start; flex-direction: column; }}
   .graph-controls {{ width: 100%; justify-content: flex-end; }}
-  .graph-stage {{ height: 520px; }}
+  .graph-stage {{ height: clamp(420px, 52vw, 560px); }}
+  .graph-layout-horizontal {{ display: none; }}
+  .graph-layout-vertical {{ display: block; height: 100%; overflow: auto; }}
+  .graph-layout-vertical .graph {{ height: auto; min-height: 100%; }}
 }}
 @media (prefers-color-scheme: dark) {{
   :root {{
@@ -319,13 +371,17 @@ code {{ color: #4338ca; font-size: 11px; word-break: break-word; }}
           <p>{len(nodes)} nodes · {graph_note}drag to pan, wheel to zoom</p>
         </div>
         <div class="graph-controls" role="group" aria-label="Graph controls">
-          <button class="control-button fit" type="button" data-graph-action="fit">Fit view</button>
+          <button class="control-button fit" type="button" data-graph-action="focus">Focus path</button>
+          <button class="control-button fit" type="button" data-graph-action="fit">Fit all</button>
           <button class="control-button" type="button" data-graph-action="zoom-out" aria-label="Zoom out">−</button>
           <span class="zoom-value" aria-live="polite">100%</span>
           <button class="control-button" type="button" data-graph-action="zoom-in" aria-label="Zoom in">+</button>
         </div>
       </div>
-      <div class="graph-stage">{graph_svg(document)}</div>
+      <div class="graph-stage">
+        <div class="graph-layout graph-layout-horizontal">{graph_svg(document, "horizontal")}</div>
+        <div class="graph-layout graph-layout-vertical">{graph_svg(document, "vertical")}</div>
+      </div>
       <div class="legend">
         <span><i class="dot" style="--dot:#4f46e5"></i>entry</span>
         <span><i class="dot" style="--dot:#2563eb"></i>primary path</span>
@@ -353,12 +409,27 @@ const showMeDocument = {details_json(document)};
 const nodes = new Map(showMeDocument.nodes.map(node => [String(node.id), node]));
 const details = document.querySelector("#details");
 const stage = document.querySelector(".graph-stage");
-const svg = document.querySelector(".graph");
 const zoomValue = document.querySelector(".zoom-value");
-const baseWidth = Number(svg.dataset.graphWidth);
-const baseHeight = Number(svg.dataset.graphHeight);
-let view = {{x: 0, y: 0, w: baseWidth, h: baseHeight}};
+const graphMedia = window.matchMedia("(max-width: 1120px)");
+let svg = null;
+let baseWidth = 0;
+let baseHeight = 0;
+let focusViewBox = {{x: 0, y: 0, w: 0, h: 0}};
+let view = {{x: 0, y: 0, w: 0, h: 0}};
 let pointer = null;
+
+function setActiveGraph() {{
+  svg = document.querySelector(graphMedia.matches ? ".graph-vertical" : ".graph-horizontal");
+  baseWidth = Number(svg.dataset.graphWidth);
+  baseHeight = Number(svg.dataset.graphHeight);
+  focusViewBox = {{
+    x: Number(svg.dataset.focusX),
+    y: Number(svg.dataset.focusY),
+    w: Number(svg.dataset.focusWidth),
+    h: Number(svg.dataset.focusHeight)
+  }};
+  fitView();
+}}
 
 function clampView(next) {{
   const minimumWidth = baseWidth * 0.28;
@@ -381,6 +452,19 @@ function updateView() {{
 
 function fitView() {{
   view = {{x: 0, y: 0, w: baseWidth, h: baseHeight}};
+  updateView();
+}}
+
+function focusPath() {{
+  const scale = graphMedia.matches ? 1 : 1.06;
+  const width = focusViewBox.w / scale;
+  const height = focusViewBox.h / scale;
+  view = {{
+    x: focusViewBox.x + (focusViewBox.w - width) / 2,
+    y: focusViewBox.y + (focusViewBox.h - height) / 2,
+    w: width,
+    h: height
+  }};
   updateView();
 }}
 
@@ -436,6 +520,7 @@ document.querySelectorAll("[data-graph-action]").forEach(button => {{
   button.addEventListener("click", () => {{
     const action = button.dataset.graphAction;
     if (action === "fit") fitView();
+    if (action === "focus") focusPath();
     if (action === "zoom-in") zoomAt(1.25, stage.clientWidth / 2, stage.clientHeight / 2);
     if (action === "zoom-out") zoomAt(0.8, stage.clientWidth / 2, stage.clientHeight / 2);
   }});
@@ -474,7 +559,8 @@ function releasePointer(event) {{
 
 stage.addEventListener("pointerup", releasePointer);
 stage.addEventListener("pointercancel", releasePointer);
-updateView();
+graphMedia.addEventListener("change", setActiveGraph);
+setActiveGraph();
 </script>
 </body>
 </html>
