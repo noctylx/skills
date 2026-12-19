@@ -1,0 +1,8 @@
+interface:
+  display_name: "Show Me"
+  short_description: "Visualize code paths and changes"
+  default_prompt: "Use $show-me to visualize the current code changes or trace this module's main flow."
+  brand_color: "#7C3AED"
+
+policy:
+  allow_implicit_invocation: true

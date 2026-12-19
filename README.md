@@ -29,6 +29,22 @@ description: 页面首次打开或站内跳转时，排查文字短暂变形、�
 
 脚本、参考资料和模板按需放在技能目录下的 `scripts/`、`references/` 和 `assets/` 中。详见 [Agent Skills 规范](https://agentskills.io/specification)。
 
+### 关于 `agents/openai.yaml`
+
+`SKILL.md` 是跨 Agent 的必需入口。`agents/openai.yaml` 是 OpenAI 产品侧的可选 metadata，用于显示名称、默认提示语、品牌色和调用策略。仓库中的技能可以保留它来改善 Codex 中的展示，也可以只提交 `SKILL.md` 以保持最小的跨 Agent 包。
+
+推荐的目录结构如下：
+
+```text
+skills/<category>/<skill-name>/
+├── SKILL.md
+├── agents/
+│   └── openai.yaml        # 可选，OpenAI 产品侧 metadata
+├── scripts/               # 可选，可重复执行的工具
+├── references/            # 可选，按需读取的详细资料
+└── assets/                # 可选，生成结果使用的资源
+```
+
 ---
 
 [noctyl](https://www.noctylx.top/) · [博客](https://blog.noctylx.top/) · [@noctylx](https://github.com/noctylx)

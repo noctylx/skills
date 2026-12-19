@@ -1,0 +1,125 @@
+{
+  "version": "0.1",
+  "view": "flow",
+  "title": "Save state flow",
+  "summary": "The renderer sends a state update to the server, which validates the request and persists the new state.",
+  "scope": {
+    "repository": "praefra",
+    "path": "apps/desktop → server/internal/workstate",
+    "commit": "example",
+    "generated_at": "2026-12-20T12:00:00+08:00"
+  },
+  "nodes": [
+    {
+      "id": "save-action",
+      "label": "Save action",
+      "kind": "entry",
+      "status": "primary",
+      "detail": "The renderer receives the user's save action.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/renderer/src/App.tsx",
+          "line": 42,
+          "symbol": "handleSave"
+        }
+      ]
+    },
+    {
+      "id": "api-client",
+      "label": "API client",
+      "kind": "logic",
+      "status": "changed",
+      "detail": "Serializes the workspace update and sends it to the server.",
+      "evidence": [
+        {
+          "path": "packages/api-client/src/index.ts",
+          "line": 18,
+          "symbol": "updateWorkspace"
+        }
+      ]
+    },
+    {
+      "id": "http-handler",
+      "label": "HTTP handler",
+      "kind": "logic",
+      "status": "primary",
+      "detail": "Accepts the update and delegates the state mutation.",
+      "evidence": [
+        {
+          "path": "server/internal/workstate/http.go",
+          "line": 42,
+          "symbol": "handleUpdate"
+        }
+      ]
+    },
+    {
+      "id": "state-service",
+      "label": "State service",
+      "kind": "data",
+      "status": "primary",
+      "detail": "Validates and applies the new workspace state.",
+      "evidence": [
+        {
+          "path": "server/internal/workstate/state.go",
+          "line": 18,
+          "symbol": "Update"
+        }
+      ]
+    },
+    {
+      "id": "storage",
+      "label": "Persistence",
+      "kind": "persistence",
+      "status": "primary",
+      "detail": "Stores the resulting state for later reads.",
+      "evidence": [
+        {
+          "path": "migrations/001_initial_schema.sql",
+          "line": 1,
+          "symbol": "workspace_state"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "save-action",
+      "to": "api-client",
+      "label": "calls",
+      "status": "primary"
+    },
+    {
+      "from": "api-client",
+      "to": "http-handler",
+      "label": "requests",
+      "status": "primary"
+    },
+    {
+      "from": "http-handler",
+      "to": "state-service",
+      "label": "calls",
+      "status": "primary"
+    },
+    {
+      "from": "state-service",
+      "to": "storage",
+      "label": "writes",
+      "status": "primary"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Current change",
+      "items": [
+        "The API client is the only node marked as changed in this example.",
+        "The main path stays within the renderer, server, and persistence boundary."
+      ]
+    }
+  ],
+  "open_questions": [
+    "The error response shown to the renderer is not included in this compact path."
+  ],
+  "next_steps": [
+    "Inspect the handler test before changing validation behavior."
+  ]
+}
