@@ -1,0 +1,7 @@
+interface:
+  display_name: "Prefrontal Workflow"
+  short_description: "Organize work when the user asks"
+  default_prompt: "Use $prefrontal-workflow to organize my current work, identify blockers, and suggest the next action."
+
+policy:
+  allow_implicit_invocation: false
