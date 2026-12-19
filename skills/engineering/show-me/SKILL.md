@@ -29,7 +29,7 @@ Start with the smallest useful scan.
 3. Find the entry point, the main path, cross-module boundaries, state changes, side effects, and relevant tests.
 4. Read only the files needed to explain that path. Stop when the main path is supported by evidence.
 5. Record evidence as repository-relative paths with line numbers and symbols when available.
-6. Set the DSL `locale` to the user's language. Keep code identifiers, file paths, and evidence text in their source language.
+6. Set the DSL `locale` to the user's language. The rendered page supports English, Simplified Chinese, Japanese, Korean, Spanish, and French, with an in-page language selector. Keep code identifiers, file paths, and evidence text in their source language.
 
 Treat imports, directory listings, generated files, transitive dependencies, and unrelated tests as supporting material. Keep them out of the default view unless they answer the user's question.
 

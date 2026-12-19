@@ -25,7 +25,7 @@ The Show Me DSL is a small JSON document that separates code understanding from 
 }
 ```
 
-`locale` controls the renderer's interface language. Use `zh-CN` for Chinese and `en` or `en-US` for English. The renderer keeps source labels, evidence paths, section titles, and user-authored notes as provided.
+`locale` controls the renderer's initial interface language. The built-in languages are `en`, `zh-CN`, `ja`, `ko`, `es`, and `fr`. The page also includes a language selector for switching languages after rendering. The renderer keeps source labels, evidence paths, section titles, and user-authored notes as provided.
 
 ## Nodes
 
